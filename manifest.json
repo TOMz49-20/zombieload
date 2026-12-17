@@ -1,0 +1,22 @@
+{
+  "name": "Zombie Cutout Run",
+  "short_name": "ZombieRun",
+  "description": "เกมวิ่งยิงซอมบี้ 3 เลน สไตล์ภาพตัดแปะ",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1a1a",
+  "theme_color": "#e63946",
+  "icons": [
+    {
+      "src": "https://via.placeholder.com/192x192/e63946/ffffff?text=ZR",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://via.placeholder.com/512x512/e63946/ffffff?text=ZR",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#e63946">
+<link rel="manifest" href="./manifest.json">
+<style>
+  #btn-install-app {
+    display: none;
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 24px;
+    background: #e63946;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 9999;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+</style>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZOMBIE CUTOUT RUN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f3e9d2; /* Warm kraft paper tone */
+      font-family: 'Kanit', sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Paper sticker UI card style */
+    .sticker-box {
+      background: #ffffff;
+      border: 4px solid #1e293b;
+      box-shadow: 5px 5px 0px #1e293b;
+    }
+    .sticker-btn {
+      border: 4px solid #1e293b;
+      box-shadow: 4px 4px 0px #1e293b;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .sticker-btn:active {
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0px #1e293b;
+    }
+  </style>
+</head>
+<body class="relative text-slate-900">
+
+  <!-- Main Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Damage Red Border Flash -->
+  <div id="damageOverlay" class="pointer-events-none fixed inset-0 opacity-0 transition-opacity duration-150 border-[14px] border-red-600 bg-red-500/25"></div>
+
+  <!-- Bomb Comic Flash -->
+  <div id="bombOverlay" class="pointer-events-none fixed inset-0 opacity-0 transition-opacity duration-150 bg-amber-300/60"></div>
+
+  <!-- TOP HUD -->
+  <div id="hud" class="hidden fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex justify-between items-start pointer-events-none">
+    <!-- Left Sticker Panel: Score, Distance, Hearts, Gun Lv, Allies, Shield -->
+    <div class="sticker-box rounded-2xl px-3.5 py-2.5 flex flex-col gap-1.5 max-w-[76vw] sm:max-w-xs">
+      <div class="flex items-center justify-between gap-4">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-600">SCORE</span>
+        <span id="hudScore" class="text-lg sm:text-xl font-black text-slate-900">0</span>
+      </div>
+      <div class="flex items-center justify-between gap-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">DISTANCE</span>
+        <span id="hudDist" class="text-sm sm:text-base font-extrabold text-sky-600">0m</span>
+      </div>
+
+      <!-- 3 Hearts -->
+      <div class="flex items-center justify-between gap-3 pt-1 border-t-2 border-dashed border-slate-300">
+        <span class="text-xs font-extrabold text-rose-600">หัวใจ (HP)</span>
+        <div id="hudHearts" class="flex items-center gap-1 text-lg sm:text-xl">
+          <span>❤️</span><span>❤️</span><span>❤️</span>
+        </div>
+      </div>
+
+      <!-- Gun Upgrade Level (1-5) -->
+      <div class="flex items-center justify-between gap-2 pt-1 border-t-2 border-dashed border-slate-300">
+        <span id="hudGunLabel" class="text-xs sm:text-sm font-extrabold text-amber-700">🔫 ปืน Lv.1</span>
+        <div id="hudGunBars" class="flex gap-1">
+          <span class="w-3 h-3 rounded-sm bg-amber-500 border border-slate-900"></span>
+          <span class="w-3 h-3 rounded-sm bg-slate-200 border border-slate-400"></span>
+          <span class="w-3 h-3 rounded-sm bg-slate-200 border border-slate-400"></span>
+          <span class="w-3 h-3 rounded-sm bg-slate-200 border border-slate-400"></span>
+          <span class="w-3 h-3 rounded-sm bg-slate-200 border border-slate-400"></span>
+        </div>
+      </div>
+
+      <!-- Companions Row -->
+      <div id="hudAllyRow" class="hidden flex items-center justify-between gap-2 pt-1 border-t-2 border-dashed border-slate-300 text-xs">
+        <span class="font-extrabold text-emerald-700">🤝 เพื่อน:</span>
+        <span id="hudAllyText" class="font-bold text-slate-800 truncate">-</span>
+      </div>
+
+      <!-- Invincible Shield Timer -->
+      <div id="hudShieldRow" class="hidden flex-col gap-1 pt-1 border-t-2 border-dashed border-slate-300">
+        <div class="flex justify-between text-[11px] font-black text-sky-700">
+          <span>🛡️ โล่อมตะ!</span>
+          <span id="hudShieldSec">6.0s</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200 rounded-full border border-slate-900 overflow-hidden">
+          <div id="hudShieldFill" class="h-full bg-yellow-400" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Controls: Sound & Pause -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btnSound" class="sticker-btn w-11 h-11 rounded-xl bg-white text-xl flex items-center justify-center cursor-pointer" title="เปิด/ปิดเสียง">🔊</button>
+      <button id="btnPause" class="sticker-btn w-11 h-11 rounded-xl bg-amber-300 text-xl flex items-center justify-center cursor-pointer" title="พักเกม">⏸️</button>
+    </div>
+  </div>
+
+  <!-- Mobile / On-Screen Control Buttons -->
+  <div id="touchPad" class="hidden fixed bottom-4 left-0 right-0 z-20 px-4 flex justify-between items-end pointer-events-none">
+    <div class="flex gap-2.5 pointer-events-auto">
+      <button id="btnLeft" class="sticker-btn w-14 h-14 rounded-2xl bg-white active:bg-amber-300 text-2xl font-black flex items-center justify-center">◀</button>
+      <button id="btnRight" class="sticker-btn w-14 h-14 rounded-2xl bg-white active:bg-amber-300 text-2xl font-black flex items-center justify-center">▶</button>
+    </div>
+    <div class="flex gap-2.5 pointer-events-auto">
+      <button id="btnDown" class="sticker-btn w-14 h-14 rounded-2xl bg-sky-200 active:bg-sky-400 text-lg font-black flex flex-col items-center justify-center leading-none">
+        <span>▼</span><span class="text-[10px]">สไลด์</span>
+      </button>
+      <button id="btnUp" class="sticker-btn w-14 h-14 rounded-2xl bg-emerald-300 active:bg-emerald-500 text-lg font-black flex flex-col items-center justify-center leading-none">
+        <span>▲</span><span class="text-[10px]">โดด</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="sticker-box rounded-3xl p-5 sm:p-7 max-w-xl w-full max-h-[92vh] overflow-y-auto text-center bg-[#fffdf7]">
+      <div class="inline-block px-3 py-1 rounded-full bg-amber-300 border-2 border-slate-900 text-xs font-black tracking-wide mb-2">
+        ✂️ PAPER CUTOUT EDITION • ภาพตัดแปะสุดมันส์
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
+        ZOMBIE CUTOUT RUN
+      </h1>
+      <p class="text-slate-600 text-sm sm:text-base mt-1 mb-4 font-medium">
+        วิ่ง 3 เลน หลบสิ่งกีดขวาง ยิงซอมบี้ 5 แบบ เริ่มต้น 3 หัวใจ!
+      </p>
+
+      <!-- Controls Box -->
+      <div class="grid grid-cols-3 gap-2 mb-4 text-xs">
+        <div class="bg-amber-100 border-2 border-slate-900 rounded-xl p-2">
+          <div class="font-black text-sm">⬅️ ➡️ / A D</div>
+          <div class="text-slate-700">ย้ายเลน / ปัดซ้ายขวา</div>
+        </div>
+        <div class="bg-emerald-100 border-2 border-slate-900 rounded-xl p-2">
+          <div class="font-black text-sm">⬆️ / W / Space</div>
+          <div class="text-slate-700">กระโดดข้าม / ปัดขึ้น</div>
+        </div>
+        <div class="bg-sky-100 border-2 border-slate-900 rounded-xl p-2">
+          <div class="font-black text-sm">⬇️ / S</div>
+          <div class="text-slate-700">สไลด์ลอด / ปัดลง</div>
+        </div>
+      </div>
+
+      <!-- 5 Zombies & 5 Items Summary -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left mb-5 text-xs">
+        <div class="bg-rose-50 border-2 border-slate-900 rounded-2xl p-3">
+          <div class="font-black text-rose-700 text-sm mb-1.5">🧟 ซอมบี้ 5 แบบ (ชน -1 หัวใจ)</div>
+          <ul class="space-y-1 font-semibold text-slate-800">
+            <li>1. ซอมบี้เขียวธรรมดา (2 HP)</li>
+            <li>2. ซอมบี้ส้มนักวิ่งไว (3 HP)</li>
+            <li>3. ซอมบี้ม่วงพิษอึด (5 HP)</li>
+            <li>4. ซอมบี้เกราะเหล็ก (10 HP)</li>
+            <li>5. บอสซอมบี้ยักษ์ (20 HP)</li>
+          </ul>
+        </div>
+        <div class="bg-emerald-50 border-2 border-slate-900 rounded-2xl p-3">
+          <div class="font-black text-emerald-700 text-sm mb-1.5">🎁 ไอเทม 5 ชนิด</div>
+          <ul class="space-y-1 font-semibold text-slate-800">
+            <li>💣 <b>ระเบิดตีหมู่:</b> ล้างซอมบี้ทั้งจอ</li>
+            <li>🤝 <b>เพิ่มเพื่อน (3 แบบ):</b> ปืนกล / ลูกซอง / สไนเปอร์</li>
+            <li>❤️ <b>เพิ่มเลือด:</b> ฟื้นฟู +1 หัวใจ</li>
+            <li>🔫 <b>อัปเกรดปืน:</b> แรงขึ้น 5 ระดับ</li>
+            <li>🛡️ <b>โล่อมตะ:</b> เลือดไม่ลด 6 วินาที</li>
+          </ul>
+        </div>
+      </div>
+
+      <button id="btnStart" class="sticker-btn w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xl cursor-pointer">
+        ▶ เริ่มเล่นเลย (START)
+      </button>
+    </div>
+  </div>
+
+  <!-- PAUSE SCREEN -->
+  <div id="pauseScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/60">
+    <div class="sticker-box rounded-3xl p-6 max-w-xs w-full text-center bg-[#fffdf7]">
+      <h2 class="text-2xl font-black text-slate-900 mb-2">หยุดพักชั่วคราว</h2>
+      <p class="text-slate-600 text-sm mb-5">พร้อมวิ่งลุยฝูงซอมบี้ต่อหรือยัง?</p>
+      <div class="flex flex-col gap-3">
+        <button id="btnResume" class="sticker-btn w-full py-3 rounded-xl bg-emerald-400 font-black text-base cursor-pointer">
+          ▶ เล่นต่อ (RESUME)
+        </button>
+        <button id="btnRestartPause" class="sticker-btn w-full py-2.5 rounded-xl bg-amber-200 font-bold text-sm cursor-pointer">
+          🔄 เริ่มรอบใหม่
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameOverScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-900/70">
+    <div class="sticker-box rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center bg-[#fffdf7]">
+      <div class="text-5xl mb-2">💀</div>
+      <h2 class="text-3xl font-black text-rose-600 mb-1">GAME OVER</h2>
+      <p class="text-slate-600 text-sm mb-4">หัวใจหมดแล้ว! ลองใหม่อีกครั้งนะ</p>
+
+      <div class="bg-amber-50 border-2 border-slate-900 rounded-2xl p-4 mb-5 space-y-2 text-sm">
+        <div class="flex justify-between">
+          <span class="font-bold text-slate-600">คะแนนรวม (SCORE):</span>
+          <span id="finalScore" class="font-black text-lg text-slate-900">0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="font-bold text-slate-600">ระยะทาง (DISTANCE):</span>
+          <span id="finalDist" class="font-black text-sky-700">0m</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="font-bold text-slate-600">กำจัดซอมบี้ (KILLS):</span>
+          <span id="finalKills" class="font-black text-emerald-700">0 ตัว</span>
+        </div>
+      </div>
+
+      <button id="btnRestart" class="sticker-btn w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-lg cursor-pointer">
+        🔄 เล่นอีกครั้ง (PLAY AGAIN)
+      </button>
+    </div>
+  </div>
+
+<script>
+/**
+ * ZOMBIE CUTOUT RUN
+ * Rock-solid 3-Lane Endless Runner & Zombie Shooter in Paper-Cutout Art Style
+ */
+
+// ==========================================
+// 1. SIMPLE WEB AUDIO SOUND EFFECTS
+// ==========================================
+const Sound = (() => {
+  let ctx = null;
+  let muted = false;
+
+  function ensureCtx() {
+    if (!ctx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) ctx = new AudioContext();
+    }
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  }
+
+  function beep(freqStart, freqEnd, duration, type = 'triangle', volume = 0.08) {
+    if (muted || !ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (_) {}
+  }
+
+  return {
+    init: ensureCtx,
+    toggleMute() {
+      muted = !muted;
+      return muted;
+    },
+    shoot(lv) { beep(380 + lv * 80, 110, 0.08, 'square', 0.05); },
+    jump() { beep(220, 520, 0.14, 'sine', 0.1); },
+    slide() { beep(320, 120, 0.15, 'triangle', 0.09); },
+    kill() { beep(180, 55, 0.12, 'sawtooth', 0.08); },
+    bomb() { beep(140, 28, 0.42, 'sawtooth', 0.22); },
+    pickup() {
+      beep(440, 660, 0.1, 'sine', 0.1);
+      setTimeout(() => beep(660, 880, 0.12, 'sine', 0.1), 65);
+    },
+    hurt() { beep(150, 45, 0.28, 'sawtooth', 0.2); }
+  };
+})();
+
+// ==========================================
+// 2. GAME DATA TABLES (5 ZOMBIES, 5 ITEMS, 3 ALLIES, 5 GUNS)
+// ==========================================
+const ZOMBIES_DATA = [
+  { id: 1, name: 'ซอมบี้ธรรมดา', hp: 2,  speed: 0.75, scale: 0.92, fill: '#4ade80', shirt: '#64748b', score: 100, tag: 'LV.1' },
+  { id: 2, name: 'ซอมบี้นักวิ่ง', hp: 3,  speed: 1.25, scale: 0.88, fill: '#fb923c', shirt: '#dc2626', score: 160, tag: 'ไว!' },
+  { id: 3, name: 'ซอมบี้พิษ',     hp: 5,  speed: 1.00, scale: 1.05, fill: '#c084fc', shirt: '#16a34a', score: 250, tag: 'พิษ' },
+  { id: 4, name: 'ซอมบี้เกราะ',   hp: 10, speed: 0.50, scale: 1.18, fill: '#94a3b8', shirt: '#ea580c', score: 420, tag: 'เกราะ' },
+  { id: 5, name: 'บอสร่างยักษ์', hp: 20, speed: 0.50, scale: 1.40, fill: '#f43f5e', shirt: '#312e81', score: 800, tag: 'BOSS' }
+];
+
+const ALLY_DATA = [
+  { id: 'rifle',   name: 'พลปืนกล',    fill: '#38bdf8', hat: '#0284c7', rate: 0.24, dmg: 1.0, mode: 'single' },
+  { id: 'shotgun', name: 'พลลูกซอง',   fill: '#fbbf24', hat: '#d97706', rate: 0.55, dmg: 1.2, mode: 'spread' },
+  { id: 'sniper',  name: 'พลสไนเปอร์', fill: '#c084fc', hat: '#7e22ce', rate: 0.65, dmg: 3.5, mode: 'pierce' }
+];
+
+const GUN_DATA = [
+  { lv: 1, label: '🔫 ปืน Lv.1', rate: 0.30, dmg: 1.0, streams: 1, color: 'black', r: 6 },
+  { lv: 2, label: '🔫 ปืน Lv.2', rate: 0.25, dmg: 1.2, streams: 2, color: 'brown', r: 7 },
+  { lv: 3, label: '🔫 ปืน Lv.3', rate: 0.20, dmg: 1.5, streams: 2, color: 'white', r: 8 },
+  { lv: 4, label: '🔫 ปืน Lv.4', rate: 0.15, dmg: 2.0, streams: 3, color: 'yellow', r: 9 },
+  { lv: 5, label: '🔫 ปืน Lv.5', rate: 0.10, dmg: 2.5, streams: 3, color: 'red', r: 11 }
+];
+
+const ITEM_DATA = [
+  { type: 'bomb',   label: 'ระเบิดตีหมู่',scale: 3.00, icon: '💣', bg: '#fb923c' },
+  { type: 'ally',   label: 'เพิ่มเพื่อน',scale: 3.00,   icon: '🤝', bg: '#34d399' },
+  { type: 'heart',  label: '+1 หัวใจ', scale: 3.00,    icon: '❤️', bg: '#fb7185' },
+  { type: 'gun',    label: 'อัปเกรดปืน', scale: 3.00,  icon: '🔫', bg: '#facc15' },
+  { type: 'shield', label: 'โล่อมตะ', scale: 3.00,     icon: '🛡️', bg: '#38bdf8' }
+];
+
+// ==========================================
+// 3. CANVAS SETUP & SAFE PROJECTION
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let viewW = Math.max(320, window.innerWidth || 800);
+let viewH = Math.max(320, window.innerHeight || 600);
+
+function resize() {
+  viewW = Math.max(320, window.innerWidth || 800);
+  viewH = Math.max(320, window.innerHeight || 600);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(viewW * dpr);
+  canvas.height = Math.floor(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+/**
+ * Safe perspective projection:
+ * lane: -1 (left), 0 (center), +1 (right)
+ * z: 0 (player foreground) to 1 (horizon)
+ * lift: height off track surface in logical pixels
+ */
+function projectPoint(lane, z, lift = 0) {
+  const safeLane = Number.isFinite(lane) ? lane : 0;
+  const safeZ = Number.isFinite(z) ? Math.max(-0.15, Math.min(1.05, z)) : 0;
+  const safeLift = Number.isFinite(lift) ? lift : 0;
+
+  const horizonY = viewH * 0.30;
+  const groundY = viewH * 0.88;
+
+  const t = Math.pow(Math.max(0, 1 - safeZ), 1.55);
+  const scale = 0.16 + 0.84 * t;
+
+  const roadBottomHalf = Math.min(viewW * 0.43, 320);
+  const roadTopHalf = roadBottomHalf * 0.16;
+  const halfW = roadTopHalf + (roadBottomHalf - roadTopHalf) * t;
+
+  const x = viewW * 0.5 + safeLane * (halfW * 0.66);
+  const y = horizonY + (groundY - horizonY) * t - safeLift * scale;
+
+  return { x, y, scale, halfW };
+}
+
+// ==========================================
+// 4. CENTRAL GAME STATE (SINGLE SOURCE OF TRUTH)
+// ==========================================
+const game = {
+  status: 'START', // 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+  score: 0,
+  distance: 0,
+  kills: 0,
+  hearts: 3,
+  maxHearts: 3,
+  gunLv: 1,
+  shieldTime: 0,
+  shieldDuration: 6.0,
+  hurtInvuln: 0,
+  shakeTime: 0,
+  scrollOffset: 0,
+  speed: 0.42,
+  allyCycleIndex: 0,
+
+  player: {
+    lane: 0,
+    xLane: 0,
+    y: 0,
+    vy: 0,
+    jumping: false,
+    sliding: false,
+    slideTimer: 0,
+    stepPhase: 0,
+    shootCooldown: 0
+  },
+
+  allies: [],
+  bullets: [],
+  zombies: [],
+  obstacles: [],
+  items: [],
+  stickers: [], // floating comic popups & particles
+
+  zombieTimer: 0.8,
+  obstacleTimer: 1.5,
+  itemTimer: 2.8
+};
+
+// ==========================================
+// 5. UI & HUD SYNCHRONIZATION
+// ==========================================
+const dom = {
+  hud: document.getElementById('hud'),
+  touchPad: document.getElementById('touchPad'),
+  startScreen: document.getElementById('startScreen'),
+  pauseScreen: document.getElementById('pauseScreen'),
+  gameOverScreen: document.getElementById('gameOverScreen'),
+  damageOverlay: document.getElementById('damageOverlay'),
+  bombOverlay: document.getElementById('bombOverlay'),
+  hudScore: document.getElementById('hudScore'),
+  hudDist: document.getElementById('hudDist'),
+  hudHearts: document.getElementById('hudHearts'),
+  hudGunLabel: document.getElementById('hudGunLabel'),
+  hudGunBars: document.getElementById('hudGunBars'),
+  hudAllyRow: document.getElementById('hudAllyRow'),
+  hudAllyText: document.getElementById('hudAllyText'),
+  hudShieldRow: document.getElementById('hudShieldRow'),
+  hudShieldSec: document.getElementById('hudShieldSec'),
+  hudShieldFill: document.getElementById('hudShieldFill')
+};
+
+function syncHUD() {
+  dom.hudScore.textContent = Math.floor(game.score).toLocaleString();
+  dom.hudDist.textContent = `${Math.floor(game.distance)}m`;
+
+  // Hearts
+  let heartsHTML = '';
+  for (let i = 0; i < game.maxHearts; i++) {
+    heartsHTML += i < game.hearts ? '<span>❤️</span>' : '<span class="opacity-30">🤍</span>';
+  }
+  dom.hudHearts.innerHTML = heartsHTML;
+
+  // Gun Level
+  const gun = GUN_DATA[game.gunLv - 1] || GUN_DATA[0];
+  dom.hudGunLabel.textContent = gun.label;
+  let barsHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    if (i <= game.gunLv) {
+      barsHTML += '<span class="w-3 h-3 rounded-sm bg-amber-500 border border-slate-900"></span>';
+    } else {
+      barsHTML += '<span class="w-3 h-3 rounded-sm bg-slate-200 border border-slate-400"></span>';
+    }
+  }
+  dom.hudGunBars.innerHTML = barsHTML;
+
+  // Allies
+  if (game.allies.length > 0) {
+    dom.hudAllyRow.classList.remove('hidden');
+    dom.hudAllyText.textContent = game.allies.map(a => a.data.name).join(' + ');
+  } else {
+    dom.hudAllyRow.classList.add('hidden');
+  }
+
+  // Shield
+  if (game.shieldTime > 0) {
+    dom.hudShieldRow.classList.remove('hidden');
+    dom.hudShieldRow.classList.add('flex');
+    dom.hudShieldSec.textContent = `${game.shieldTime.toFixed(1)}s`;
+    const pct = Math.max(0, Math.min(100, (game.shieldTime / game.shieldDuration) * 100));
+    dom.hudShieldFill.style.width = `${pct}%`;
+  } else {
+    dom.hudShieldRow.classList.add('hidden');
+    dom.hudShieldRow.classList.remove('flex');
+  }
+}
+
+function addPopup(text, x, y, bg = '#fef08a') {
+  game.stickers.push({
+    kind: 'text',
+    text,
+    x,
+    y,
+    vy: -55,
+    bg,
+    life: 0.95,
+    maxLife: 0.95
+  });
+}
+
+function addPaperScraps(x, y, color, count = 10) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 70 + Math.random() * 160;
+    game.stickers.push({
+      kind: 'scrap',
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 40,
+      rot: Math.random() * Math.PI,
+      vRot: (Math.random() - 0.5) * 10,
+      size: 6 + Math.random() * 6,
+      color,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7
+    });
+  }
+}
+
+// ==========================================
+// 6. GAME LIFECYCLE & INPUT CONTROLS
+// ==========================================
+function resetAndStart() {
+  Sound.init();
+  game.status = 'PLAYING';
+  game.score = 0;
+  game.distance = 0;
+  game.kills = 0;
+  game.hearts = 3;
+  game.gunLv = 1;
+  game.shieldTime = 0;
+  game.hurtInvuln = 0;
+  game.shakeTime = 0;
+  game.scrollOffset = 0;
+  game.speed = 0.42;
+  game.allyCycleIndex = 0;
+
+  game.player.lane = 0;
+  game.player.xLane = 0;
+  game.player.y = 0;
+  game.player.vy = 0;
+  game.player.jumping = false;
+  game.player.sliding = false;
+  game.player.slideTimer = 0;
+  game.player.stepPhase = 0;
+  game.player.shootCooldown = 0.05;
+
+  game.allies = [];
+  game.bullets = [];
+  game.zombies = [];
+  game.obstacles = [];
+  game.items = [];
+  game.stickers = [];
+
+  game.zombieTimer = 0.6;
+  game.obstacleTimer = 1.4;
+  game.itemTimer = 2.5;
+
+  dom.startScreen.classList.add('hidden');
+  dom.pauseScreen.classList.add('hidden');
+  dom.gameOverScreen.classList.add('hidden');
+  dom.hud.classList.remove('hidden');
+  dom.touchPad.classList.remove('hidden');
+
+  syncHUD();
+}
+
+function triggerGameOver() {
+  game.status = 'GAMEOVER';
+  dom.hud.classList.add('hidden');
+  dom.touchPad.classList.add('hidden');
+  dom.gameOverScreen.classList.remove('hidden');
+
+  document.getElementById('finalScore').textContent = Math.floor(game.score).toLocaleString();
+  document.getElementById('finalDist').textContent = `${Math.floor(game.distance)}m`;
+  document.getElementById('finalKills').textContent = `${game.kills} ตัว`;
+}
+
+function shiftLeft() {
+  if (game.status !== 'PLAYING') return;
+  if (game.player.lane > -1) game.player.lane -= 1;
+}
+
+function shiftRight() {
+  if (game.status !== 'PLAYING') return;
+  if (game.player.lane < 1) game.player.lane += 1;
+}
+
+function doJump() {
+  if (game.status !== 'PLAYING') return;
+  if (!game.player.jumping) {
+    game.player.jumping = true;
+    game.player.sliding = false;
+    game.player.vy = 450;
+    Sound.jump();
+  }
+}
+
+function doSlide() {
+  if (game.status !== 'PLAYING') return;
+  if (game.player.jumping) {
+    game.player.vy = -620;
+  }
+  game.player.sliding = true;
+  game.player.slideTimer = 0.65;
+  Sound.slide();
+}
+
+function togglePause() {
+  if (game.status === 'PLAYING') {
+    game.status = 'PAUSED';
+    dom.pauseScreen.classList.remove('hidden');
+  } else if (game.status === 'PAUSED') {
+    game.status = 'PLAYING';
+    dom.pauseScreen.classList.add('hidden');
+  }
+}
+
+// Keyboard Controls
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); shiftLeft(); }
+  else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); shiftRight(); }
+  else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); doJump(); }
+  else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); doSlide(); }
+  else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { togglePause(); }
+});
+
+// Touch Swipe Controls
+let swipeX = 0;
+let swipeY = 0;
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length > 0) {
+    swipeX = e.touches[0].clientX;
+    swipeY = e.touches[0].clientY;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchend', (e) => {
+  if (game.status !== 'PLAYING' || e.changedTouches.length === 0) return;
+  const dx = e.changedTouches[0].clientX - swipeX;
+  const dy = e.changedTouches[0].clientY - swipeY;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) {
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) shiftLeft();
+      else shiftRight();
+    } else {
+      if (dy < 0) doJump();
+      else doSlide();
+    }
+  }
+}, { passive: true });
+
+// UI Button Bindings
+document.getElementById('btnLeft').addEventListener('click', shiftLeft);
+document.getElementById('btnRight').addEventListener('click', shiftRight);
+document.getElementById('btnUp').addEventListener('click', doJump);
+document.getElementById('btnDown').addEventListener('click', doSlide);
+document.getElementById('btnStart').addEventListener('click', resetAndStart);
+document.getElementById('btnRestart').addEventListener('click', resetAndStart);
+document.getElementById('btnRestartPause').addEventListener('click', resetAndStart);
+document.getElementById('btnPause').addEventListener('click', togglePause);
+document.getElementById('btnResume').addEventListener('click', togglePause);
+document.getElementById('btnSound').addEventListener('click', (e) => {
+  Sound.init();
+  const isMuted = Sound.toggleMute();
+  e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+});
+
+// ==========================================
+// 7. SPAWNERS & COLLISION HANDLERS
+// ==========================================
+function spawnZombie() {
+  let maxTier = 1;
+  if (game.distance > 50) maxTier = 2;
+  if (game.distance > 130) maxTier = 3;
+  if (game.distance > 240) maxTier = 4;
+  if (game.distance > 380) maxTier = 5;
+
+  const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5);
+  const count = (game.distance > 200 && Math.random() < 0.4) ? 2 : 1;
+
+  for (let i = 0; i < count; i++) {
+    const idx = Math.min(maxTier - 1, Math.floor(Math.pow(Math.random(), 1.3) * maxTier));
+    const data = ZOMBIES_DATA[idx];
+    game.zombies.push({
+      lane: lanes[i],
+      z: 1.0 + i * 0.05,
+      data,
+      hp: data.hp,
+      maxHp: data.hp,
+      flash: 0,
+      wobble: Math.random() * 6.28
+    });
+  }
+}
+
+function spawnObstacle() {
+  const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5);
+  const kinds = ['low', 'high', 'block'];
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+
+  game.obstacles.push({
+    lane: lanes[0],
+    z: 1.02,
+    kind
+  });
+}
+
+function spawnItem() {
+  const lane = [-1, 0, 1][Math.floor(Math.random() * 3)];
+  let chosen = ITEM_DATA[Math.floor(Math.random() * ITEM_DATA.length)];
+  if (game.hearts < game.maxHearts && Math.random() < 0.35) {
+    chosen = ITEM_DATA[2]; // Favor heart when injured
+  }
+  game.items.push({
+    lane,
+    z: 1.02,
+    data: chosen,
+    bob: Math.random() * 6.28
+  });
+}
+
+function collectItem(item, px, py) {
+  const type = item.data.type;
+  Sound.pickup();
+  addPaperScraps(px, py, item.data.bg, 12);
+
+  if (type === 'bomb') {
+    Sound.bomb();
+    game.shakeTime = 0.35;
+    dom.bombOverlay.style.opacity = '1';
+    setTimeout(() => { dom.bombOverlay.style.opacity = '0'; }, 140);
+
+    const killed = game.zombies.length;
+    for (let i = game.zombies.length - 1; i >= 0; i--) {
+      const z = game.zombies[i];
+      const zp = projectPoint(z.lane, z.z);
+      addPaperScraps(zp.x, zp.y - 30 * zp.scale, z.data.fill, 10);
+      game.score += z.data.score;
+      game.kills += 1;
+    }
+    game.zombies = [];
+    addPopup(`💣 BOOM! กำจัด ${killed} ตัว!`, px, py - 25, '#fb923c');
+
+  } else if (type === 'ally') {
+    const allyType = ALLY_DATA[game.allyCycleIndex % ALLY_DATA.length];
+    game.allyCycleIndex += 1;
+
+    if (game.allies.length < 2) {
+      const side = game.allies.length === 0 ? -1 : 1;
+      game.allies.push({ data: allyType, cooldown: 0.1, side });
+    } else {
+      const oldSide = game.allies[0].side;
+      game.allies.shift();
+      game.allies.push({ data: allyType, cooldown: 0.1, side: oldSide });
+    }
+    game.score += 200;
+    addPopup(`🤝 ได้เพื่อน: ${allyType.name}!`, px, py - 25, '#6ee7b7');
+
+  } else if (type === 'heart') {
+    if (game.hearts < game.maxHearts) {
+      game.hearts += 1;
+      addPopup('❤️ +1 หัวใจ!', px, py - 25, '#fda4af');
+    } else {
+      game.score += 500;
+      addPopup('❤️ เลือดเต็ม! +500', px, py - 25, '#fecdd3');
+    }
+
+  } else if (type === 'gun') {
+    if (game.gunLv < 5) {
+      game.gunLv += 1;
+      addPopup(`🔫 อัปเกรดปืน Lv.${game.gunLv}!`, px, py - 25, '#fde047');
+    } else {
+      game.score += 600;
+      addPopup('🔫 ปืน Lv.5 MAX! +600', px, py - 25, '#fef08a');
+    }
+
+  } else if (type === 'shield') {
+    game.shieldTime = game.shieldDuration;
+    addPopup('🛡️ โล่อมตะ 6 วินาที!', px, py - 25, '#7dd3fc');
+  }
+
+  syncHUD();
+}
+
+function hurtPlayer(reason) {
+  if (game.hurtInvuln > 0) return;
+
+  game.hearts = Math.max(0, game.hearts - 1);
+  game.hurtInvuln = 1.2;
+  game.shakeTime = 0.3;
+  Sound.hurt();
+
+  dom.damageOverlay.style.opacity = '1';
+  setTimeout(() => { dom.damageOverlay.style.opacity = '0'; }, 180);
+
+  const pPos = projectPoint(game.player.xLane, 0.03, game.player.y);
+  addPopup(`💔 -1 หัวใจ (${reason})`, pPos.x, pPos.y - 75, '#fca5a5');
+  syncHUD();
+
+  if (game.hearts <= 0) {
+    setTimeout(triggerGameOver, 220);
+  }
+}
+
+// ==========================================
+// 8. UPDATE STEP (STRICTLY GUARDED & BACKWARD LOOPS)
+// ==========================================
+function update(dt) {
+  if (game.status !== 'PLAYING') return;
+
+  // Progressive speed cap
+  game.speed = Math.min(0.82, 0.42 + game.distance * 0.00025);
+  const spd = game.speed;
+
+  game.distance += spd * 36 * dt;
+  game.score += spd * 50 * dt;
+  game.scrollOffset = (game.scrollOffset + spd * 4.2 * dt) % 1;
+
+  if (game.shieldTime > 0) game.shieldTime = Math.max(0, game.shieldTime - dt);
+  if (game.hurtInvuln > 0) game.hurtInvuln = Math.max(0, game.hurtInvuln - dt);
+  if (game.shakeTime > 0) game.shakeTime = Math.max(0, game.shakeTime - dt);
+
+  // Player Movement
+  const p = game.player;
+  p.xLane += (p.lane - p.xLane) * Math.min(1, dt * 16);
+  p.stepPhase += dt * 14;
+
+  if (p.jumping) {
+    p.y += p.vy * dt;
+    p.vy -= 1300 * dt;
+    if (p.y <= 0) {
+      p.y = 0;
+      p.vy = 0;
+      p.jumping = false;
+    }
+  }
+
+  if (p.sliding) {
+    p.slideTimer -= dt;
+    if (p.slideTimer <= 0) p.sliding = false;
+  }
+
+  // Player Auto-Shooting
+  const gun = GUN_DATA[game.gunLv - 1] || GUN_DATA[0];
+  p.shootCooldown -= dt;
+  if (p.shootCooldown <= 0) {
+    p.shootCooldown = gun.rate;
+    Sound.shoot(game.gunLv);
+
+    const offsets = gun.streams === 1 ? [0] : (gun.streams === 2 ? [-0.14, 0.14] : [-0.24, 0, 0.24]);
+    for (let i = 0; i < offsets.length; i++) {
+      game.bullets.push({
+        lane: p.lane + offsets[i],
+        z: 0.05,
+        dmg: gun.dmg,
+        color: gun.color,
+        r: gun.r,
+        pierce: game.gunLv === 5
+      });
+    }
+  }
+
+  // Companions Auto-Shooting
+  for (let i = 0; i < game.allies.length; i++) {
+    const ally = game.allies[i];
+    ally.cooldown -= dt;
+    if (ally.cooldown <= 0) {
+      ally.cooldown = ally.data.rate;
+      let allyLane = p.lane + ally.side;
+      if (allyLane < -1) allyLane = 1;
+      if (allyLane > 1) allyLane = -1;
+
+      if (ally.data.mode === 'spread') {
+        [-0.3, 0, 0.3].forEach(off => {
+          game.bullets.push({ lane: allyLane + off, z: 0.05, dmg: ally.data.dmg, color: '#fbbf24', r: 5, pierce: false });
+        });
+      } else if (ally.data.mode === 'pierce') {
+        game.bullets.push({ lane: allyLane, z: 0.05, dmg: ally.data.dmg, color: '#c084fc', r: 8, pierce: true });
+      } else {
+        game.bullets.push({ lane: allyLane, z: 0.05, dmg: ally.data.dmg, color: '#38bdf8', r: 5, pierce: false });
+      }
+    }
+  }
+
+  // Spawners
+  game.zombieTimer -= dt;
+  if (game.zombieTimer <= 0) {
+    spawnZombie();
+    game.zombieTimer = Math.max(0.8, 1.8 - game.distance * 0.0007);
+  }
+
+  game.obstacleTimer -= dt;
+  if (game.obstacleTimer <= 0) {
+    spawnObstacle();
+    game.obstacleTimer = Math.max(1.15, 2.2 - game.distance * 0.0005);
+  }
+
+  game.itemTimer -= dt;
+  if (game.itemTimer <= 0) {
+    spawnItem();
+    game.itemTimer = 3.6 + Math.random() * 1.5;
+  }
+
+  // Update Bullets (Backwards loop for safe splicing)
+  for (let i = game.bullets.length - 1; i >= 0; i--) {
+    const b = game.bullets[i];
+    b.z += 1.65 * dt;
+    if (b.z > 1.05) {
+      game.bullets.splice(i, 1);
+      continue;
+    }
+
+    let hit = false;
+    for (let j = game.zombies.length - 1; j >= 0; j--) {
+      const z = game.zombies[j];
+      if (Math.abs(b.lane - z.lane) < 0.42 && Math.abs(b.z - z.z) < 0.055) {
+        z.hp -= b.dmg;
+        z.flash = 0.08;
+        const zp = projectPoint(z.lane, z.z);
+        addPaperScraps(zp.x, zp.y - 32 * zp.scale, b.color, 4);
+
+        if (z.hp <= 0) {
+          Sound.kill();
+          addPaperScraps(zp.x, zp.y - 30 * zp.scale, z.data.fill, 10);
+          game.score += z.data.score;
+          game.kills += 1;
+          addPopup(`+${z.data.score}`, zp.x, zp.y - 52 * zp.scale, '#fef08a');
+          game.zombies.splice(j, 1);
+        }
+
+        if (!b.pierce) {
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit) game.bullets.splice(i, 1);
+  }
+
+  // Update Zombies
+  for (let i = game.zombies.length - 1; i >= 0; i--) {
+    const z = game.zombies[i];
+    z.z -= (spd * 0.62 + 0.16 * z.data.speed) * dt;
+    z.wobble += dt * 7 * z.data.speed;
+    if (z.flash > 0) z.flash -= dt;
+
+    if (z.z <= 0.07 && z.z >= -0.05 && Math.abs(z.lane - p.xLane) < 0.44) {
+      const zp = projectPoint(z.lane, Math.max(0.02, z.z));
+      if (game.shieldTime > 0) {
+        Sound.kill();
+        addPaperScraps(zp.x, zp.y - 30, '#38bdf8', 12);
+        game.score += z.data.score;
+        game.kills += 1;
+        addPopup(`🛡️ ชนกระเด็น +${z.data.score}`, zp.x, zp.y - 50, '#bae6fd');
+        game.zombies.splice(i, 1);
+        continue;
+      } else if (p.y < 60) {
+        addPaperScraps(zp.x, zp.y - 30, '#ef4444', 10);
+        game.zombies.splice(i, 1);
+        hurtPlayer(z.data.name);
+        continue;
+      }
+    }
+
+    if (z.z < -0.12) game.zombies.splice(i, 1);
+  }
+
+  // Update Obstacles
+  for (let i = game.obstacles.length - 1; i >= 0; i--) {
+    const obs = game.obstacles[i];
+    obs.z -= spd * dt;
+
+    if (obs.z <= 0.06 && obs.z >= -0.04 && Math.abs(obs.lane - p.xLane) < 0.43) {
+      const op = projectPoint(obs.lane, Math.max(0.02, obs.z));
+      if (game.shieldTime > 0) {
+        addPaperScraps(op.x, op.y - 25, '#facc15', 12);
+        game.score += 150;
+        addPopup('🛡️ ชนพัง +150', op.x, op.y - 45, '#fef08a');
+        game.obstacles.splice(i, 1);
+        continue;
+      }
+
+      let collided = true;
+      if (obs.kind === 'low' && p.y > 40) collided = false;
+      if (obs.kind === 'high' && p.sliding) collided = false;
+
+      if (collided) {
+        addPaperScraps(op.x, op.y - 25, '#f97316', 10);
+        game.obstacles.splice(i, 1);
+        hurtPlayer('ชนสิ่งกีดขวาง');
+        continue;
+      }
+    }
+
+    if (obs.z < -0.12) game.obstacles.splice(i, 1);
+  }
+
+  // Update Items
+  for (let i = game.items.length - 1; i >= 0; i--) {
+    const it = game.items[i];
+    it.z -= spd * dt;
+    it.bob += dt * 5;
+
+    if (it.z <= 0.08 && it.z >= -0.05 && Math.abs(it.lane - p.xLane) < 0.46) {
+      const ip = projectPoint(it.lane, Math.max(0.03, it.z));
+      collectItem(it, ip.x, ip.y - 30);
+      game.items.splice(i, 1);
+      continue;
+    }
+
+    if (it.z < -0.12) game.items.splice(i, 1);
+  }
+
+  // Update Stickers & Paper Scraps
+  for (let i = game.stickers.length - 1; i >= 0; i--) {
+    const st = game.stickers[i];
+    st.life -= dt;
+    if (st.life <= 0) {
+      game.stickers.splice(i, 1);
+      continue;
+    }
+    if (st.kind === 'text') {
+      st.y += st.vy * dt;
+    } else {
+      st.x += st.vx * dt;
+      st.y += st.vy * dt;
+      st.vy += 320 * dt;
+      st.rot += st.vRot * dt;
+    }
+  }
+
+  syncHUD();
+}
+
+// ==========================================
+// 9. PAPER-CUTOUT COLLAGE RENDERER
+// ==========================================
+function drawPaperCutoutRect(x, y, w, h, radius, fill, stickerBorder = 4) {
+  // Drop shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.beginPath();
+  ctx.roundRect(x + 4, y + 4, w, h, radius);
+  ctx.fill();
+
+  // White sticker border
+  if (stickerBorder > 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(x - stickerBorder, y - stickerBorder, w + stickerBorder * 2, h + stickerBorder * 2, radius + 2);
+    ctx.fill();
+  }
+
+  // Main colored paper shape
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawPaperCutoutCircle(x, y, r, fill, stickerBorder = 4) {
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.beginPath();
+  ctx.arc(x + 3, y + 3, r + stickerBorder, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (stickerBorder > 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, y, r + stickerBorder, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawScene() {
+  const horizonY = viewH * 0.30;
+
+  // 1. Craft Paper Sky Background
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(0, 0, viewW, horizonY);
+
+  // Paper Sun Cutout
+  drawPaperCutoutCircle(viewW * 0.82, horizonY * 0.42, 26, '#facc15', 5);
+
+  // Paper Clouds Cutouts
+  [[0.18, 0.32], [0.52, 0.25]].forEach(([cx, cy]) => {
+    const x = viewW * cx;
+    const y = horizonY * cy;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.arc(x + 22, y + 3, 17, 0, Math.PI * 2);
+    ctx.arc(x - 20, y + 4, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Cardboard City Skyline Cutouts
+  const cityBlocks = [
+    { x: 0.03, w: 0.10, h: 0.16, c: '#cbd5e1' },
+    { x: 0.14, w: 0.08, h: 0.21, c: '#94a3b8' },
+    { x: 0.24, w: 0.09, h: 0.13, c: '#cbd5e1' },
+    { x: 0.68, w: 0.09, h: 0.15, c: '#cbd5e1' },
+    { x: 0.79, w: 0.09, h: 0.22, c: '#94a3b8' },
+    { x: 0.89, w: 0.08, h: 0.14, c: '#cbd5e1' }
+  ];
+  cityBlocks.forEach(b => {
+    const bx = viewW * b.x;
+    const bw = viewW * b.w;
+    const bh = viewH * b.h;
+    drawPaperCutoutRect(bx, horizonY - bh, bw, bh, 4, b.c, 3);
+  });
+
+  // 2. Light Warm Cardboard / Sidewalk Ground (High contrast against dark asphalt)
+  ctx.fillStyle = '#f5ebd6';
+  ctx.fillRect(0, horizonY, viewW, viewH - horizonY);
+
+  // Subtle paper grass/sidewalk strips on left & right edges
+  ctx.fillStyle = '#bbf7d0';
+  ctx.fillRect(0, horizonY, viewW * 0.12, viewH - horizonY);
+  ctx.fillRect(viewW * 0.88, horizonY, viewW * 0.12, viewH - horizonY);
+
+  // Horizon grass border line
+  ctx.fillStyle = '#86efac';
+  ctx.fillRect(0, horizonY, viewW, 10);
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.lineTo(viewW, horizonY);
+  ctx.stroke();
+
+  // 3. High-Contrast 3-Lane Asphalt Roadbed (Expanded width so all 3 lanes sit squarely inside)
+  const roadEdge = 1.65;
+  const fL = projectPoint(-roadEdge, 1.0);
+  const fR = projectPoint(roadEdge, 1.0);
+  const nL = projectPoint(-roadEdge, -0.05);
+  const nR = projectPoint(roadEdge, -0.05);
+
+  // Hard Paper Drop Shadow under Road
+  ctx.beginPath();
+  ctx.moveTo(fL.x + 8, fL.y + 6);
+  ctx.lineTo(fR.x + 8, fR.y + 6);
+  ctx.lineTo(nR.x + 12, nR.y + 8);
+  ctx.lineTo(nL.x + 12, nL.y + 8);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+  ctx.fill();
+
+  // Thick White Sticker Backing around Road
+  ctx.beginPath();
+  ctx.moveTo(fL.x - 6, fL.y);
+  ctx.lineTo(fR.x + 6, fR.y);
+  ctx.lineTo(nR.x + 14, nR.y);
+  ctx.lineTo(nL.x - 14, nL.y);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Dark Asphalt Main Road Surface (#2b303a)
+  ctx.beginPath();
+  ctx.moveTo(fL.x, fL.y);
+  ctx.lineTo(fR.x, fR.y);
+  ctx.lineTo(nR.x, nR.y);
+  ctx.lineTo(nL.x, nL.y);
+  ctx.closePath();
+  ctx.fillStyle = '#2b303a';
+  ctx.fill();
+
+  // Distinct Center Lane Shading (#353b48) so Left / Center / Right lanes pop immediately
+  const divLeft = -0.5;
+  const divRight = 0.5;
+  const cfL = projectPoint(divLeft, 1.0);
+  const cfR = projectPoint(divRight, 1.0);
+  const cnL = projectPoint(divLeft, -0.05);
+  const cnR = projectPoint(divRight, -0.05);
+
+  ctx.beginPath();
+  ctx.moveTo(cfL.x, cfL.y);
+  ctx.lineTo(cfR.x, cfR.y);
+  ctx.lineTo(cnR.x, cnR.y);
+  ctx.lineTo(cnL.x, cnL.y);
+  ctx.closePath();
+  ctx.fillStyle = '#353b48';
+  ctx.fill();
+
+  // Scrolling Yellow & Black Hazard Curbs along Left and Right Road Edges
+  const curbSteps = 16;
+  for (let i = 0; i < curbSteps; i++) {
+    const z1 = (i + (1 - game.scrollOffset)) / curbSteps;
+    const z2 = (i + 1 + (1 - game.scrollOffset)) / curbSteps;
+    if (z2 < -0.05 || z1 > 1.0) continue;
+    const cz1 = Math.max(-0.05, Math.min(1.0, z1));
+    const cz2 = Math.max(-0.05, Math.min(1.0, z2));
+    const isYellow = (i % 2 === 0);
+
+    // Left curb
+    const lOut1 = projectPoint(-roadEdge, cz1);
+    const lIn1  = projectPoint(-1.46, cz1);
+    const lOut2 = projectPoint(-roadEdge, cz2);
+    const lIn2  = projectPoint(-1.46, cz2);
+
+    ctx.beginPath();
+    ctx.moveTo(lOut1.x, lOut1.y);
+    ctx.lineTo(lIn1.x, lIn1.y);
+    ctx.lineTo(lIn2.x, lIn2.y);
+    ctx.lineTo(lOut2.x, lOut2.y);
+    ctx.closePath();
+    ctx.fillStyle = isYellow ? '#facc15' : '#1e293b';
+    ctx.fill();
+
+    // Right curb
+    const rIn1  = projectPoint(1.46, cz1);
+    const rOut1 = projectPoint(roadEdge, cz1);
+    const rIn2  = projectPoint(1.46, cz2);
+    const rOut2 = projectPoint(roadEdge, cz2);
+
+    ctx.beginPath();
+    ctx.moveTo(rIn1.x, rIn1.y);
+    ctx.lineTo(rOut1.x, rOut1.y);
+    ctx.lineTo(rOut2.x, rOut2.y);
+    ctx.lineTo(rIn2.x, rIn2.y);
+    ctx.closePath();
+    ctx.fillStyle = isYellow ? '#facc15' : '#1e293b';
+    ctx.fill();
+  }
+
+  // Scrolling Perspective Dashed Lane Dividers (Exact boundaries at lane = -0.5 and +0.5)
+  const dashCount = 12;
+  for (let i = 0; i < dashCount; i++) {
+    const zStart = (i + (1 - game.scrollOffset)) / dashCount;
+    const zEnd = zStart + (0.52 / dashCount);
+    if (zEnd < -0.05 || zStart > 1.0) continue;
+
+    const aZ = Math.max(-0.05, Math.min(1.0, zStart));
+    const bZ = Math.max(-0.05, Math.min(1.0, zEnd));
+
+    [-0.5, 0.5].forEach(divLane => {
+      const p1 = projectPoint(divLane, aZ);
+      const p2 = projectPoint(divLane, bZ);
+      const w1 = Math.max(2, 7 * p1.scale);
+      const w2 = Math.max(2, 7 * p2.scale);
+
+      ctx.beginPath();
+      ctx.moveTo(p1.x - w1 * 0.5, p1.y);
+      ctx.lineTo(p1.x + w1 * 0.5, p1.y);
+      ctx.lineTo(p2.x + w2 * 0.5, p2.y);
+      ctx.lineTo(p2.x - w2 * 0.5, p2.y);
+      ctx.closePath();
+      ctx.fillStyle = '#fef08a';
+      ctx.fill();
+    });
+
+    // Subtle Center-of-Lane Chevrons/Markers so each of the 3 lanes is unmistakable
+    if (i % 2 === 0) {
+      [-1, 0, 1].forEach(laneCenter => {
+        const pm = projectPoint(laneCenter, (aZ + bZ) * 0.5);
+        const mw = 14 * pm.scale;
+        const mh = 6 * pm.scale;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = Math.max(1.5, 3 * pm.scale);
+        ctx.beginPath();
+        ctx.moveTo(pm.x - mw, pm.y + mh);
+        ctx.lineTo(pm.x, pm.y - mh);
+        ctx.lineTo(pm.x + mw, pm.y + mh);
+        ctx.stroke();
+      });
+    }
+  }
+
+  // Tunnel Arch Cutout at Horizon
+  const tCenter = projectPoint(0, 1.0);
+  const tRadius = (fR.x - fL.x) * 0.50;
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(tCenter.x, tCenter.y, tRadius, Math.PI, 0);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+}
+
+function drawObstacleCutout(obs) {
+  const { x, y, scale } = projectPoint(obs.lane, obs.z);
+  const w = 84 * scale;
+  const sb = Math.max(2, 3.5 * scale);
+
+  if (obs.kind === 'low') {
+    const h = 42 * scale;
+    drawPaperCutoutRect(x - w * 0.5, y - h, w, h, 6 * scale, '#facc15', sb);
+    // Hazard stripes
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x - w * 0.38, y - h * 0.65, w * 0.76, h * 0.25);
+    if (scale > 0.35) {
+      ctx.fillStyle = '#1e293b';
+      ctx.font = `900 ${Math.max(10, Math.round(12 * scale))}px Kanit`;
+      ctx.textAlign = 'center';
+      ctx.fillText('▲ โดดข้าม', x, y - h - 8 * scale);
+    }
+  } else if (obs.kind === 'high') {
+    const totalH = 108 * scale;
+    const beamH = 44 * scale;
+    // Two cutout posts
+    drawPaperCutoutRect(x - w * 0.48, y - totalH, 11 * scale, totalH, 3 * scale, '#64748b', sb * 0.7);
+    drawPaperCutoutRect(x + w * 0.48 - 11 * scale, y - totalH, 11 * scale, totalH, 3 * scale, '#64748b', sb * 0.7);
+    // Top red barrier sign
+    drawPaperCutoutRect(x - w * 0.52, y - totalH, w * 1.04, beamH, 6 * scale, '#ef4444', sb);
+    if (scale > 0.35) {
+      ctx.fillStyle = '#0369a1';
+      ctx.font = `900 ${Math.max(10, Math.round(12 * scale))}px Kanit`;
+      ctx.textAlign = 'center';
+      ctx.fillText('▼ สไลด์ลอด', x, y - 24 * scale);
+    }
+  } else {
+    // Tall Train Block (Must switch lane)
+    const h = 110 * scale;
+    drawPaperCutoutRect(x - w * 0.5, y - h, w, h, 8 * scale, '#3b82f6', sb);
+    drawPaperCutoutRect(x - w * 0.36, y - h * 0.82, w * 0.72, h * 0.34, 4 * scale, '#0f172a', 0);
+    if (scale > 0.35) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.max(10, Math.round(12 * scale))}px Kanit`;
+      ctx.textAlign = 'center';
+      ctx.fillText('◀ หลบเลน ▶', x, y - h * 0.22);
+    }
+  }
+}
+
+function drawZombieCutout(z) {
+  const { x, y, scale } = projectPoint(z.lane, z.z);
+  const s = scale * z.data.scale;
+  const tilt = Math.sin(z.wobble) * 0.08;
+  const sb = Math.max(2, 3.5 * s);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+
+  // Paper Shadow on ground
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 26 * s, 7 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const bodyFill = z.flash > 0 ? '#ffffff' : z.data.shirt;
+  const headFill = z.flash > 0 ? '#ffffff' : z.data.fill;
+
+  // Torso cutout
+  const bw = 42 * s;
+  const bh = 54 * s;
+  drawPaperCutoutRect(-bw * 0.5, -bh - 18 * s, bw, bh, 8 * s, bodyFill, sb);
+
+  // Arms cutout
+  drawPaperCutoutRect(-bw * 0.68, -bh - 6 * s, 12 * s, 28 * s, 4 * s, headFill, sb * 0.8);
+  drawPaperCutoutRect(bw * 0.68 - 12 * s, -bh - 6 * s, 12 * s, 28 * s, 4 * s, headFill, sb * 0.8);
+
+  // Head cutout
+  drawPaperCutoutCircle(0, -bh - 32 * s, 18 * s, headFill, sb);
+
+  // Googly Cutout Eyes
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(-6 * s, -bh - 34 * s, 5 * s, 0, Math.PI * 2);
+  ctx.arc(6 * s, -bh - 34 * s, 4 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(-6 * s, -bh - 34 * s, 2.2 * s, 0, Math.PI * 2);
+  ctx.arc(6 * s, -bh - 34 * s, 2 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // HP Bar Sticker above Zombie
+  const barW = 46 * s;
+  const barH = 7 * s;
+  const barY = -bh - 62 * s;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-barW * 0.5 - 2, barY - 2, barW + 4, barH + 4);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-barW * 0.5, barY, barW, barH);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(-barW * 0.5, barY, barW * Math.max(0, z.hp / z.maxHp), barH);
+
+  ctx.restore();
+}
+
+function drawItemCutout(it) {
+  const bobY = Math.sin(it.bob) * 10;
+  const { x, y, scale } = projectPoint(it.lane, it.z, 24 + bobY);
+  const r = 23 * scale;
+  const sb = Math.max(2, 4 * scale);
+
+  drawPaperCutoutCircle(x, y, r, it.data.bg, sb);
+
+  ctx.font = `${Math.max(14, Math.round(22 * scale))}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(it.data.icon, x, y + 1);
+
+  if (scale > 0.35) {
+    ctx.font = `900 ${Math.max(10, Math.round(12 * scale))}px Kanit`;
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5 * scale;
+    ctx.strokeText(it.data.label, x, y - r - 9 * scale);
+    ctx.fillText(it.data.label, x, y - r - 9 * scale);
+  }
+}
+
+function drawBulletCutout(b) {
+  const { x, y, scale } = projectPoint(b.lane, b.z, 42);
+  const r = Math.max(3, b.r * scale);
+  drawPaperCutoutCircle(x, y, r, b.color, Math.max(1.5, 2.5 * scale));
+}
+
+function drawCompanionCutout(ally) {
+  let lane = game.player.xLane + ally.side;
+  if (lane < -1.15) lane = game.player.xLane + 1;
+  if (lane > 1.15) lane = game.player.xLane - 1;
+
+  const { x, y, scale } = projectPoint(lane, 0.04, 0);
+  const bounce = Math.abs(Math.sin(game.player.stepPhase + ally.side)) * 6 * scale;
+  const sb = Math.max(2, 3.5 * scale);
+
+  ctx.save();
+  ctx.translate(x, y - bounce);
+
+  // Body & Helmet Cutouts
+  drawPaperCutoutRect(-16 * scale, -64 * scale, 32 * scale, 44 * scale, 6 * scale, ally.data.fill, sb);
+  drawPaperCutoutCircle(0, -76 * scale, 13 * scale, '#fde68a', sb);
+  // Hat
+  ctx.fillStyle = ally.data.hat;
+  ctx.beginPath();
+  ctx.arc(0, -79 * scale, 13 * scale, Math.PI, 0);
+  ctx.fill();
+
+  // Gun cutout
+  drawPaperCutoutRect(12 * scale, -54 * scale, 10 * scale, 16 * scale, 3 * scale, '#1e293b', 2 * scale);
+
+  ctx.restore();
+}
+
+function drawPlayerCutout() {
+  const p = game.player;
+  const { x, y, scale } = projectPoint(p.xLane, 0.02, p.y);
+  const groundPos = projectPoint(p.xLane, 0.02, 0);
+
+  if (game.hurtInvuln > 0 && Math.floor(game.hurtInvuln * 16) % 2 === 0) {
+    return;
+  }
+
+  // Ground Shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.30)';
+  ctx.beginPath();
+  ctx.ellipse(groundPos.x, groundPos.y, 26 * scale, 8 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  const bounce = (p.jumping || p.sliding) ? 0 : Math.abs(Math.sin(p.stepPhase)) * 7 * scale;
+  ctx.translate(x, y - bounce);
+  if (p.sliding) ctx.scale(1.15, 0.52);
+
+  const sb = Math.max(2.5, 4 * scale);
+
+  // Legs Cutouts
+  const legSwing = p.jumping ? 8 * scale : Math.sin(p.stepPhase) * 9 * scale;
+  drawPaperCutoutRect(-14 * scale, -26 * scale + legSwing * 0.4, 11 * scale, 26 * scale, 4 * scale, '#1e293b', sb * 0.6);
+  drawPaperCutoutRect(3 * scale, -26 * scale - legSwing * 0.4, 11 * scale, 26 * scale, 4 * scale, '#1e293b', sb * 0.6);
+
+  // Hero Jacket Cutout
+  drawPaperCutoutRect(-19 * scale, -74 * scale, 38 * scale, 50 * scale, 8 * scale, '#2563eb', sb);
+
+  // Head Cutout
+  drawPaperCutoutCircle(0, -88 * scale, 15 * scale, '#fed7aa', sb);
+
+  // Spiky Hair Cutout
+  ctx.fillStyle = '#78350f';
+  ctx.beginPath();
+  ctx.arc(0, -92 * scale, 15 * scale, Math.PI, 0);
+  ctx.fill();
+
+  // Upgraded Gun Cutout
+  const gun = GUN_DATA[game.gunLv - 1] || GUN_DATA[0];
+  drawPaperCutoutRect(15 * scale, -62 * scale, 12 * scale, 20 * scale, 4 * scale, gun.color, sb * 0.8);
+
+  ctx.restore();
+
+  // Invincible Shield Sticker Bubble
+  if (game.shieldTime > 0) {
+    const bubbleY = y - (p.sliding ? 26 : 50) * scale;
+    const bubbleR = 60 * scale;
+    ctx.save();
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5 * scale;
+    ctx.beginPath();
+    ctx.arc(x, bubbleY, bubbleR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 2.5 * scale;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function render() {
+  ctx.save();
+
+  if (game.shakeTime > 0) {
+    ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+  }
+
+  drawScene();
+
+  // Painter's Algorithm sort from far (high z) to near (low z)
+  const queue = [];
+  for (let i = 0; i < game.obstacles.length; i++) {
+    const o = game.obstacles[i];
+    queue.push({ z: o.z, fn: () => drawObstacleCutout(o) });
+  }
+  for (let i = 0; i < game.zombies.length; i++) {
+    const z = game.zombies[i];
+    queue.push({ z: z.z, fn: () => drawZombieCutout(z) });
+  }
+  for (let i = 0; i < game.items.length; i++) {
+    const it = game.items[i];
+    queue.push({ z: it.z, fn: () => drawItemCutout(it) });
+  }
+  for (let i = 0; i < game.bullets.length; i++) {
+    const b = game.bullets[i];
+    queue.push({ z: b.z, fn: () => drawBulletCutout(b) });
+  }
+
+  queue.sort((a, b) => b.z - a.z);
+  for (let i = 0; i < queue.length; i++) {
+    queue[i].fn();
+  }
+
+  // Companions & Hero
+  for (let i = 0; i < game.allies.length; i++) {
+    drawCompanionCutout(game.allies[i]);
+  }
+  drawPlayerCutout();
+
+  // Paper Scraps & Comic Sticker Popups
+  for (let i = 0; i < game.stickers.length; i++) {
+    const st = game.stickers[i];
+    const alpha = Math.max(0, Math.min(1, st.life / st.maxLife));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (st.kind === 'scrap') {
+      ctx.translate(st.x, st.y);
+      ctx.rotate(st.rot);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-st.size * 0.5 - 1.5, -st.size * 0.5 - 1.5, st.size + 3, st.size + 3);
+      ctx.fillStyle = st.color;
+      ctx.fillRect(-st.size * 0.5, -st.size * 0.5, st.size, st.size);
+    } else {
+      ctx.font = '900 15px Kanit';
+      const tw = ctx.measureText(st.text).width + 18;
+      drawPaperCutoutRect(st.x - tw * 0.5, st.y - 14, tw, 26, 8, st.bg, 2.5);
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(st.text, st.x, st.y);
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+// ==========================================
+// 10. BULLETPROOF MAIN LOOP
+// ==========================================
+let prevTimestamp = performance.now();
+
+function loop(timestamp) {
+  try {
+    const rawDt = (timestamp - prevTimestamp) / 1000;
+    prevTimestamp = timestamp;
+    const dt = (Number.isFinite(rawDt) && rawDt > 0) ? Math.min(rawDt, 0.05) : 0.016;
+
+    update(dt);
+    render();
+  } catch (err) {
+    console.error('Frame recovered:', err);
+  }
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+
+
+<button id="btn-install-app">ติดตั้งแอปลงมือถือ</button>
+
+<script>
+  // ลงทะเบียน Service Worker เพื่อให้สร้าง APK / ติดตั้งเป็นแอปได้
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+
+  // จัดการปุ่มติดตั้งแอปบน Android / Chrome
+  let deferredPrompt;
+  const installBtn = document.getElementById('btn-install-app');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = 'block';
+  });
+
+  installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      installBtn.style.display = 'none';
+    }
+    deferredPrompt = null;
+  });
+</script>
+
+</body>
+</html>
